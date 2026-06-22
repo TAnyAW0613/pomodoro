@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄时钟 - Pomodoro</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #fce4ec, #f3e5f5, #e8eaf6);
+    font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    overflow: hidden;
+  }
+
+  /* 浮动装饰 */
+  .bg-decoration {
+    position: fixed;
+    pointer-events: none;
+    font-size: 40px;
+    opacity: 0.15;
+    animation: float 6s ease-in-out infinite;
+  }
+  .bg-decoration:nth-child(1) { top: 10%; left: 10%; animation-delay: 0s; }
+  .bg-decoration:nth-child(2) { top: 70%; left: 80%; animation-delay: 1s; }
+  .bg-decoration:nth-child(3) { top: 20%; left: 75%; animation-delay: 2s; }
+  .bg-decoration:nth-child(4) { top: 75%; left: 15%; animation-delay: 3s; }
+  .bg-decoration:nth-child(5) { top: 50%; left: 5%;  animation-delay: 4s; }
+  .bg-decoration:nth-child(6) { top: 40%; left: 90%; animation-delay: 5s; }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-20px) rotate(5deg); }
+  }
+
+  /* 主卡片 */
+  .card {
+    position: relative;
+    background: rgba(255,255,255,0.85);
+    backdrop-filter: blur(20px);
+    border-radius: 32px;
+    padding: 48px 40px 36px;
+    box-shadow: 0 20px 60px rgba(200, 160, 180, 0.25),
+                0 4px 16px rgba(200, 160, 180, 0.15);
+    text-align: center;
+    max-width: 420px;
+    width: 90%;
+    border: 2px solid rgba(255,220,230,0.6);
+    transition: transform 0.3s;
+  }
+
+  /* 顶部番茄 */
+  .tomato {
+    font-size: 72px;
+    animation: bounce 2s ease-in-out infinite;
+    margin-bottom: 8px;
+    filter: drop-shadow(0 4px 8px rgba(255,150,150,0.3));
+  }
+  .tomato.working { animation-duration: 1s; }
+
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-12px); }
+  }
+
+  /* 模式标签 */
+  .mode-tabs {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 28px;
+    background: #fce4ec;
+    border-radius: 20px;
+    padding: 4px;
+  }
+  .mode-tab {
+    border: none;
+    background: transparent;
+    padding: 8px 20px;
+    border-radius: 18px;
+    font-size: 14px;
+    cursor: pointer;
+    color: #c06070;
+    font-weight: 500;
+    transition: all 0.3s;
+    font-family: inherit;
+  }
+  .mode-tab.active {
+    background: #fff;
+    color: #e04060;
+    box-shadow: 0 2px 8px rgba(200,120,140,0.2);
+    font-weight: 700;
+  }
+
+  /* 时长设置 */
+  .duration-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-bottom: 24px;
+    opacity: 0.5;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  .duration-row.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .duration-btn {
+    width: 36px;
+    height: 36px;
+    border: 2px solid #f0c0c8;
+    background: #fff;
+    border-radius: 50%;
+    font-size: 20px;
+    color: #e04060;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    font-weight: 600;
+    transition: all 0.2s;
+    line-height: 1;
+  }
+  .duration-btn:hover {
+    background: #fce4ec;
+    border-color: #e04060;
+  }
+  .duration-btn:active { transform: scale(0.9); }
+  .duration-value {
+    font-size: 16px;
+    font-weight: 700;
+    color: #c06070;
+    min-width: 60px;
+  }
+
+  /* 计时器 */
+  .timer-display {
+    position: relative;
+    width: 220px;
+    height: 220px;
+    margin: 0 auto 24px;
+  }
+  .timer-ring {
+    transform: rotate(-90deg);
+    width: 220px;
+    height: 220px;
+  }
+  .ring-bg {
+    fill: none;
+    stroke: #f8d0d8;
+    stroke-width: 8;
+  }
+  .ring-progress {
+    fill: none;
+    stroke: #ff8a9e;
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.3s linear;
+  }
+  .timer-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 48px;
+    font-weight: 700;
+    color: #e04060;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 2px;
+  }
+
+  /* 按钮 */
+  .btn-group {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+  .btn {
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: 600;
+    font-size: 15px;
+    border-radius: 50px;
+    transition: all 0.25s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn:active { transform: scale(0.94); }
+
+  .btn-start {
+    width: 120px;
+    height: 50px;
+    background: linear-gradient(135deg, #ff8a9e, #ff6b81);
+    color: #fff;
+    font-size: 17px;
+    box-shadow: 0 6px 20px rgba(255,100,120,0.35);
+  }
+  .btn-start:hover { box-shadow: 0 8px 28px rgba(255,100,120,0.5); transform: translateY(-1px); }
+
+  .btn-reset {
+    width: 48px;
+    height: 48px;
+    background: #fff;
+    color: #c08090;
+    font-size: 18px;
+    border-radius: 50%;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+  }
+  .btn-reset:hover { color: #e04060; background: #fce4ec; }
+
+  /* 统计 */
+  .stats {
+    color: #c08090;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  /* 完成提示弹窗 */
+  .toast {
+    position: fixed;
+    top: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-120px);
+    background: #fff;
+    padding: 16px 32px;
+    border-radius: 24px;
+    font-size: 18px;
+    font-weight: 600;
+    color: #e04060;
+    box-shadow: 0 8px 30px rgba(200,120,140,0.3);
+    z-index: 100;
+    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- 背景装饰 -->
+<div class="bg-decoration">🌸</div>
+<div class="bg-decoration">🍅</div>
+<div class="bg-decoration">⭐</div>
+<div class="bg-decoration">💖</div>
+<div class="bg-decoration">🍓</div>
+<div class="bg-decoration">✨</div>
+
+<!-- 完成提示 -->
+<div class="toast" id="toast"></div>
+
+<!-- 主卡片 -->
+<div class="card">
+  <div class="tomato" id="tomatoEmoji">🍅</div>
+
+  <div class="mode-tabs">
+    <button class="mode-tab active" data-mode="work" onclick="switchMode('work')">🍅 专注</button>
+    <button class="mode-tab" data-mode="shortBreak" onclick="switchMode('shortBreak')">☕ 短休息</button>
+    <button class="mode-tab" data-mode="longBreak" onclick="switchMode('longBreak')">🌸 长休息</button>
+  </div>
+
+  <div class="duration-row visible" id="durationRow">
+    <button class="duration-btn" onclick="changeDuration(-5)">−</button>
+    <span class="duration-value" id="durationLabel">25 分钟</span>
+    <button class="duration-btn" onclick="changeDuration(5)">+</button>
+  </div>
+
+  <div class="timer-display">
+    <svg class="timer-ring" viewBox="0 0 220 220">
+      <circle class="ring-bg" cx="110" cy="110" r="100"/>
+      <circle class="ring-progress" id="progressRing" cx="110" cy="110" r="100"
+              stroke-dasharray="628.32" stroke-dashoffset="0"/>
+    </svg>
+    <div class="timer-text" id="timerText">25:00</div>
+  </div>
+
+  <div class="btn-group">
+    <button class="btn btn-start" id="btnStart" onclick="toggleTimer()">
+      <span id="btnIcon">▶</span> <span id="btnLabel">开始</span>
+    </button>
+    <button class="btn btn-reset" onclick="resetTimer()" title="重置">↺</button>
+  </div>
+
+  <div class="stats">
+    已完成 <strong id="sessionCount">0</strong> 个番茄 🍅
+  </div>
+</div>
+
+<script>
+  const CIRCUMFERENCE = 2 * Math.PI * 100; // 628.32
+
+  let workMinutes = 25;
+  const modes = {
+    work:       { label: '🍅 专注', emoji: '🍅' },
+    shortBreak: { label: '☕ 短休息', time: 5 * 60, emoji: '☕' },
+    longBreak:  { label: '🌸 长休息', time: 15 * 60, emoji: '🌸' },
+  };
+
+  function getWorkTime() { return workMinutes * 60; }
+
+  let currentMode = 'work';
+  let timeLeft = getWorkTime();
+  let totalTime = getWorkTime();
+  let timerInterval = null;
+  let isRunning = false;
+  let isOvertime = false;
+  let sessions = 0;
+
+  const ring = document.getElementById('progressRing');
+  const timerText = document.getElementById('timerText');
+  const btnStart = document.getElementById('btnStart');
+  const btnIcon = document.getElementById('btnIcon');
+  const btnLabel = document.getElementById('btnLabel');
+  const tomatoEmoji = document.getElementById('tomatoEmoji');
+  const sessionCount = document.getElementById('sessionCount');
+  const toast = document.getElementById('toast');
+  const tabs = document.querySelectorAll('.mode-tab');
+  const durationRow = document.getElementById('durationRow');
+  const durationLabel = document.getElementById('durationLabel');
+
+  function formatTime(seconds) {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function updateDisplay() {
+    if (isOvertime) {
+      const overtime = Math.abs(timeLeft);
+      timerText.textContent = '+' + formatTime(overtime);
+      ring.style.strokeDashoffset = 0;
+      ring.style.stroke = '#ffb347';
+    } else {
+      timerText.textContent = formatTime(timeLeft);
+      const progress = Math.max(0, timeLeft / totalTime);
+      ring.style.strokeDashoffset = CIRCUMFERENCE * (1 - progress);
+      ring.style.stroke = '#ff8a9e';
+    }
+  }
+
+  function switchMode(mode) {
+    if (isRunning) stopTimer();
+    currentMode = mode;
+    if (mode === 'work') {
+      timeLeft = getWorkTime();
+      totalTime = getWorkTime();
+      durationRow.classList.add('visible');
+    } else {
+      timeLeft = modes[mode].time;
+      totalTime = modes[mode].time;
+      durationRow.classList.remove('visible');
+    }
+    isOvertime = false;
+    tomatoEmoji.textContent = mode === 'work' ? modes.work.emoji : modes[mode].emoji;
+    updateDisplay();
+
+    tabs.forEach(t => t.classList.remove('active'));
+    document.querySelector(`[data-mode="${mode}"]`).classList.add('active');
+  }
+
+  function toggleTimer() {
+    isRunning ? stopTimer() : startTimer();
+  }
+
+  function startTimer() {
+    isRunning = true;
+    btnIcon.textContent = '⏸';
+    btnLabel.textContent = '暂停';
+    tomatoEmoji.classList.add('working');
+
+    timerInterval = setInterval(() => {
+      timeLeft--;
+      updateDisplay();
+
+      if (timeLeft < 0 && !isOvertime) {
+        isOvertime = true;
+        ring.style.stroke = '#ffb347';
+        if (currentMode === 'work') {
+          sessions++;
+          sessionCount.textContent = sessions;
+          showToast('⏰ 时间到！已开始超时计时~');
+        } else {
+          showToast('⏰ 休息时间到！');
+        }
+      }
+    }, 1000);
+  }
+
+  function stopTimer() {
+    isRunning = false;
+    clearInterval(timerInterval);
+    btnIcon.textContent = '▶';
+    btnLabel.textContent = '开始';
+    tomatoEmoji.classList.remove('working');
+
+    // 超时状态下暂停，自动重置并计入番茄
+    if (isOvertime && currentMode === 'work') {
+      showToast('🎉 太棒了！一个番茄完成啦~');
+    }
+    isOvertime = false;
+    if (currentMode === 'work') {
+      timeLeft = getWorkTime();
+      totalTime = getWorkTime();
+    } else {
+      timeLeft = modes[currentMode].time;
+      totalTime = modes[currentMode].time;
+    }
+    updateDisplay();
+  }
+
+  function resetTimer() {
+    stopTimer();
+    isOvertime = false;
+    if (currentMode === 'work') {
+      timeLeft = getWorkTime();
+      totalTime = getWorkTime();
+    } else {
+      timeLeft = modes[currentMode].time;
+      totalTime = modes[currentMode].time;
+    }
+    updateDisplay();
+  }
+
+  function changeDuration(delta) {
+    if (currentMode !== 'work' || isRunning) return;
+    workMinutes = Math.max(5, Math.min(120, workMinutes + delta));
+    timeLeft = getWorkTime();
+    totalTime = getWorkTime();
+    durationLabel.textContent = workMinutes + ' 分钟';
+    updateDisplay();
+  }
+
+  function complete() {
+    // 不再自动停止，保留兼容
+  }
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2500);
+  }
+
+  // 初始化
+  updateDisplay();
+</script>
+</body>
+</html>
